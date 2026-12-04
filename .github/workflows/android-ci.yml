@@ -15,7 +15,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secret_scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SCANNER: ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+    steps:
+      - name: Checkout full reachable history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch pinned scanner
+        run: docker pull "$SCANNER"
+      - name: Verify scanner rejects a synthetic credential
+        shell: bash
+        run: |
+          scan() {
+            docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --read-only "$SCANNER" stdin --redact=100 --exit-code=42
+          }
+          printf '%s\n' 'ordinary non-sensitive text' | scan >/dev/null
+          result=0
+          printf '%s%s%s\n' 'token = "' 'ghp_' 'Q7mN3pR8sT2vW6xY9zA4bC5dE1fG0hJ2kL3m"' | scan >/dev/null 2>&1 || result=$?
+          test "$result" -eq 42
+      - name: Scan committed history and checked-out files
+        shell: bash
+        run: |
+          scan() {
+            docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only \
+              --user "$(id -u):$(id -g)" \
+              --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0=/repo \
+              --volume "$GITHUB_WORKSPACE:/repo:ro" "$SCANNER" "$@"
+          }
+          scan git --redact=100 --exit-code=1 --ignore-gitleaks-allow --log-opts="--all" /repo
+          scan dir --redact=100 --exit-code=1 --ignore-gitleaks-allow /repo
   build:
+    needs: secret_scan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
