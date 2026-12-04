@@ -90,10 +90,20 @@ jobs:
           echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
       - name: Compile debug APK and run checks
         run: gradle --no-daemon :core:model:check :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+      - name: Verify APK permission policy and checksum
+        shell: bash
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_verify_apk_permissions.py'
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump permissions "$apk" > "$RUNNER_TEMP/apk-permissions.txt"
+          python3 scripts/verify_apk_permissions.py "$RUNNER_TEMP/apk-permissions.txt"
+          (cd "$(dirname "$apk")" && sha256sum app-debug.apk > app-debug.apk.sha256 && sha256sum --check app-debug.apk.sha256)
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: mailvori-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14

@@ -7,3 +7,9 @@
 - Evidence for candidate: CI pending; no successful security scan claimed. Review scanner logs, check default config/ignore policy and false positives, and verify PR checks before merge. A repository contributor could modify the workflow or ignore rules; enforce required reviews and protected CI configuration at repository level before production. Branch protection settings not verified.
 - Next: dependency vulnerability gate, SBOM, and APK permission/manifest checks; then encrypted persistence. No production releases or external services authorized. No real mailbox data allowed.
 - Automation: earlier scheduled iterations made no commits. Every future cycle must start from current GitHub state, prefer advancing an existing PR, and report exact evidence or a concrete tool error.
+
+## 2026-12-04 — APK permission gate
+
+- PR #1 merged as 0abd8ec80c0a02e17cbfd24c619a7993c46bb168; [main CI #4](https://github.com/Noheabdella/Mailvori/actions/runs/47341117110) passed. Ruleset 28748022 protects main; zero independent approvals during development by maintainer decision. No independent review claimed.
+- Candidate adds fail-closed aapt2 permission output allowlist, synthetic negative tests and SHA-256 sidecar for debug APK. AndroidX internal permission is allowed by name; protection-level and exported component verification remain separate follow-up work. No network permission authorized yet. CI evidence pending; do not claim tests passed until verified.
+- Next: verify candidate CI, then manifest security attributes and dependency vulnerability scanning/SBOM.
