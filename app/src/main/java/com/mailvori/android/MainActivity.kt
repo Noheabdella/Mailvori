@@ -41,8 +41,8 @@ private val sample = listOf(
     Message("a","2","Bookshop","Weekend offers","Explore this week's offers.",2,setOf("Promotions"),unread=false),
     Message("c","2","Billing","Your receipt","Your monthly receipt is ready.",1,setOf("Updates","Finance"),unread=false))
 
-// Retain preview state across Activity recreation, never serialize message/draft text
-// to saved-instance-state. Process death still clears this in-memory preview.
+// Retain preview state across Activity recreation without a SavedStateHandle.
+// This does not provide durable storage or process-death recovery.
 class MailvoriState : ViewModel() {
     var messages by mutableStateOf(sample)
     val all = accounts.map { it.id }.toSet()
@@ -65,7 +65,7 @@ class MailvoriState : ViewModel() {
     var pending by mutableStateOf(all)
 }
 
-@Composable private fun Mailvori(state: MailvoriState) = with(state) {
+@Composable private fun Mailvori(state: MailvoriState): Unit = with(state) {
     val current = messages.find { it.key == opened }
     BackHandler(enabled = panel.isNotEmpty() || opened != null || composing) { when { panel.isNotEmpty() -> panel=""; composing -> composing=false; else -> opened=null } }
     Surface(Modifier.fillMaxSize()) {
