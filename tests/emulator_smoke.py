@@ -93,7 +93,7 @@ class Smoke:
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             config = self.adb("shell", "am", "get-config")
-            if re.search(r"(?:^|-)" + expected + r"(?:-|\\s|$)", config, re.M):
+            if re.search(r"(?:^|-)" + expected + r"(?:-|\s|$)", config, re.M):
                 time.sleep(2)
                 return
             time.sleep(1)
