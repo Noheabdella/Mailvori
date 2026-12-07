@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,9 +25,10 @@ import com.mailvori.model.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val state = ViewModelProvider(this)[MailvoriState::class.java]
         setContent {
             val dark = isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xFFA8C4E6)) else lightColorScheme(primary=Color(0xFF405B78))) { Mailvori() }
+            MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xFFA8C4E6)) else lightColorScheme(primary=Color(0xFF405B78))) { Mailvori(state) }
         }
     }
 }
@@ -36,25 +41,31 @@ private val sample = listOf(
     Message("a","2","Bookshop","Weekend offers","Explore this week's offers.",2,setOf("Promotions"),unread=false),
     Message("c","2","Billing","Your receipt","Your monthly receipt is ready.",1,setOf("Updates","Finance"),unread=false))
 
-@Composable private fun Mailvori() {
-    var messages by remember { mutableStateOf(sample) }
+// Retain preview state across Activity recreation without a SavedStateHandle.
+// This does not provide durable storage or process-death recovery.
+class MailvoriState : ViewModel() {
+    var messages by mutableStateOf(sample)
     val all = accounts.map { it.id }.toSet()
-    var selected by remember { mutableStateOf(all) }
-    var groups by remember { mutableStateOf(listOf(AccountGroup("Personal", emptySet()), AccountGroup("Work",emptySet()))) }
-    var category by remember { mutableStateOf<String?>("Primary") }
-    var categories by remember { mutableStateOf(listOf("Primary","Promotions","Social","Updates","Job Applications","Finance")) }
-    var search by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(Filter.All) }
-    var sort by remember { mutableStateOf(Sort.Newest) }
-    var panel by remember { mutableStateOf("") }
-    var opened by remember { mutableStateOf<Pair<String,String>?>(null) }
-    var composing by remember { mutableStateOf(false) }
-    var from by remember { mutableStateOf(accounts.first().id) }
-    var recipient by remember { mutableStateOf("") }
-    var subject by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var groupName by remember { mutableStateOf("") }
-    var categoryName by remember { mutableStateOf("") }
+    var selected by mutableStateOf(all)
+    var groups by mutableStateOf(listOf(AccountGroup("Personal", emptySet()), AccountGroup("Work",emptySet())))
+    var category by mutableStateOf<String?>("Primary")
+    var categories by mutableStateOf(listOf("Primary","Promotions","Social","Updates","Job Applications","Finance"))
+    var search by mutableStateOf("")
+    var filter by mutableStateOf(Filter.All)
+    var sort by mutableStateOf(Sort.Newest)
+    var panel by mutableStateOf("")
+    var opened by mutableStateOf<Pair<String,String>?>(null)
+    var composing by mutableStateOf(false)
+    var from by mutableStateOf(accounts.first().id)
+    var recipient by mutableStateOf("")
+    var subject by mutableStateOf("")
+    var body by mutableStateOf("")
+    var groupName by mutableStateOf("")
+    var categoryName by mutableStateOf("")
+    var pending by mutableStateOf(all)
+}
+
+@Composable private fun Mailvori(state: MailvoriState): Unit = with(state) {
     val current = messages.find { it.key == opened }
     BackHandler(enabled = panel.isNotEmpty() || opened != null || composing) { when { panel.isNotEmpty() -> panel=""; composing -> composing=false; else -> opened=null } }
     Surface(Modifier.fillMaxSize()) {
@@ -80,7 +91,7 @@ private val sample = listOf(
                 }
                 else -> {
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        TextButton(onClick={panel="categories"}){Text("Menu")}; Text("Inbox",style=MaterialTheme.typography.headlineSmall); Spacer(Modifier.weight(1f)); TextButton(onClick={panel="accounts"}){Text(if(selected==all) "All accounts" else "${selected.size} accounts")}
+                        TextButton(onClick={panel="categories"}){Text("Menu")}; Text("Inbox",style=MaterialTheme.typography.headlineSmall); Spacer(Modifier.weight(1f)); TextButton(onClick={pending=selected;panel="accounts"}){Text(when { selected==all -> "All accounts"; selected.size==1 -> "1 account"; else -> "${selected.size} accounts" })}
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) { OutlinedTextField(search,{search=it},label={Text("Search selected mail")},singleLine=true,modifier=Modifier.weight(1f)); TextButton(onClick={panel="filters"}){Text("Filter")}}
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -102,11 +113,10 @@ private val sample = listOf(
         }
     }
     if(panel=="accounts") {
-        var pending by remember { mutableStateOf(selected) }
         AlertDialog(onDismissRequest={panel=""},title={Text("View accounts")},text={Column(Modifier.verticalScroll(rememberScrollState())) {
             TextButton(onClick={pending=all}) { Text("All accounts") }
             groups.forEach { g -> TextButton(enabled=g.members.isNotEmpty(),onClick={pending=g.members}){Text("${g.name} (${g.members.size})")} }
-            accounts.forEach { a -> Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=a.id in pending,onCheckedChange={pending=if(it) pending+a.id else pending-a.id}); Text(a.address)} }
+            accounts.forEach { a -> Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=a.id in pending,onCheckedChange={pending=if(it) pending+a.id else pending-a.id},modifier=Modifier.semantics { contentDescription="Include ${a.address}" }); Text(a.address)} }
             OutlinedTextField(groupName,{groupName=it},label={Text("Optional group name")},singleLine=true)
             TextButton(enabled=groupName.isNotBlank()&&pending.isNotEmpty(),onClick={val n=groupName.trim();groups=groups.filterNot{it.name.equals(n,true)}+AccountGroup(n,pending);groupName=""}){Text("Save selection as group")}
         }},confirmButton={TextButton(enabled=pending.isNotEmpty(),onClick={selected=pending;panel=""}){Text("Apply")}},dismissButton={TextButton(onClick={panel=""}){Text("Cancel")}})

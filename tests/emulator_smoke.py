@@ -85,12 +85,27 @@ class Smoke:
     def expect(self, label, exact=False):
         self.find(label, exact)
 
+    def set_night(self, enabled):
+        # Configuration change with unchanged screen dimensions. The app has
+        # no uiMode configChanges override, so this exercises recreation.
+        self.adb("shell", "cmd", "uimode", "night", "yes" if enabled else "no")
+        expected = "night" if enabled else "notnight"
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            config = self.adb("shell", "am", "get-config")
+            if re.search(r"(?:^|-)" + expected + r"(?:-|\s|$)", config, re.M):
+                time.sleep(2)
+                return
+            time.sleep(1)
+        raise AssertionError("Android did not report expected UI mode: " + expected)
+
     def run(self, apk):
         output = self.adb("install", "-r", str(apk.resolve()), timeout=120)
         if "Success" not in output:
             raise RuntimeError("APK installation did not report success")
         if "Success" not in self.adb("shell", "pm", "clear", PACKAGE):
             raise RuntimeError("Could not clear disposable prototype app state")
+        self.set_night(False)
         self.adb("shell", "am", "start", "-W", "-n", COMPONENT)
         self.expect("Inbox", True)
         self.expect("Interview invitation")
@@ -125,6 +140,32 @@ class Smoke:
         self.tap("Back", True)
         self.expect("Inbox", True)
         print("PASS compose and back navigation", flush=True)
+        # Test retained state with a non-default account selection and reader.
+        self.tap("All accounts", True)
+        self.tap("Include work@example.org", True)
+        self.tap("Include hello@example.net", True)
+        self.tap("Apply", True)
+        self.expect("1 account", True)
+        self.tap("Interview invitation")
+        self.tap("Star", True)
+        self.expect("Unstar", True)
+        pid = self.adb("shell", "pidof", PACKAGE).strip()
+        if not pid:
+            raise AssertionError("App process missing before configuration change")
+        self.set_night(True)
+        self.expect("Interview invitation", True)
+        self.expect("Unstar", True)
+        self.tap("Reply (draft only)")
+        self.expect("Re: Interview invitation")
+        self.set_night(False)
+        self.expect("New message", True)
+        self.expect("Re: Interview invitation")
+        self.tap("Back", True)
+        self.expect("Inbox", True)
+        self.expect("1 account", True)
+        if self.adb("shell", "pidof", PACKAGE).strip() != pid:
+            raise AssertionError("App process unexpectedly restarted during configuration changes")
+        print("PASS account selection, reader/star and reply draft survive UI-mode changes", flush=True)
         print("NOT RUN: real provider auth/sync, sending, persistent drafts, "
               "offline recovery, encryption, attachments, accessibility audit; "
               "prototype features or separate test infrastructure required.", flush=True)
