@@ -166,6 +166,27 @@ class Smoke:
         if self.adb("shell", "pidof", PACKAGE).strip() != pid:
             raise AssertionError("App process unexpectedly restarted during configuration changes")
         print("PASS account selection, reader/star and reply draft survive UI-mode changes", flush=True)
+        # The seeded Gmail and work messages share provider ID "1".
+        # Starred flags must stay separate when switching selected accounts.
+        self.tap("1 account", True)
+        self.tap("Include alex@example.com", True)
+        self.tap("Include work@example.org", True)
+        self.tap("Apply", True)
+        self.expect("1 account", True)
+        self.tap("New sign-in detected")
+        self.expect("Star", True)
+        self.tap("Star", True)
+        self.expect("Unstar", True)
+        self.tap("Unstar", True)
+        self.expect("Star", True)
+        self.tap("Back", True)
+        self.tap("1 account", True)
+        self.tap("Include work@example.org", True)
+        self.tap("Include alex@example.com", True)
+        self.tap("Apply", True)
+        self.tap("Interview invitation")
+        self.expect("Unstar", True)
+        print("PASS account-scoped star isolation for duplicate provider IDs", flush=True)
         print("NOT RUN: real provider auth/sync, sending, persistent drafts, "
               "offline recovery, encryption, attachments, accessibility audit; "
               "prototype features or separate test infrastructure required.", flush=True)
