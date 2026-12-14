@@ -44,7 +44,24 @@ private val sample = listOf(
 // Retain preview state across Activity recreation without a SavedStateHandle.
 // This does not provide durable storage or process-death recovery.
 class MailvoriState : ViewModel() {
-    var messages by mutableStateOf(sample)
+    private val mailboxStore: MailboxStore = InMemoryMailboxStore(accounts, sample)
+    private fun mailboxSnapshot() = accounts.flatMap { mailboxStore.open(it.id).list() }
+    var messages by mutableStateOf(mailboxSnapshot())
+        private set
+
+    fun markRead(key: Pair<String, String>) {
+        require(key.first in selected) { "Account is not selected" }
+        mailboxStore.open(key.first).setUnread(key.second, false)
+        messages = mailboxSnapshot()
+    }
+
+    fun toggleStar(key: Pair<String, String>) {
+        require(key.first in selected) { "Account is not selected" }
+        val mailbox = mailboxStore.open(key.first)
+        val message = requireNotNull(mailbox.read(key.second))
+        mailbox.setStarred(key.second, !message.starred)
+        messages = mailboxSnapshot()
+    }
     val all = accounts.map { it.id }.toSet()
     var selected by mutableStateOf(all)
     var groups by mutableStateOf(listOf(AccountGroup("Personal", emptySet()), AccountGroup("Work",emptySet())))
@@ -82,7 +99,7 @@ class MailvoriState : ViewModel() {
                     Text("In-memory demo draft. Sending and persistent storage are not implemented.",style=MaterialTheme.typography.bodySmall)
                 }
                 current != null -> {
-                    Row { TextButton(onClick={opened=null}) { Text("Back") }; Spacer(Modifier.weight(1f)); TextButton(onClick={messages=messages.updateMessage(current.key){it.copy(starred=!it.starred)}}){Text(if(current.starred) "Unstar" else "Star")} }
+                    Row { TextButton(onClick={opened=null}) { Text("Back") }; Spacer(Modifier.weight(1f)); TextButton(onClick={toggleStar(current.key)}){Text(if(current.starred) "Unstar" else "Star")} }
                     Text(current.subject,style=MaterialTheme.typography.headlineSmall)
                     Text(current.sender,fontWeight=FontWeight.Bold)
                     Text(accounts.first { it.id==current.accountId }.address,style=MaterialTheme.typography.bodySmall)
@@ -101,9 +118,9 @@ class MailvoriState : ViewModel() {
                     val visible=selectMessages(messages,InboxQuery(selected,category,search,filter,sort))
                     if(visible.isEmpty()) Text("No matching messages",modifier=Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f)) {
                         items(visible,key={ "${it.accountId}:${it.id}" }) { m ->
-                            Row(Modifier.fillMaxWidth().clickable { messages=messages.updateMessage(m.key){it.copy(unread=false)};opened=m.key }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clickable { markRead(m.key);opened=m.key }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) { Text(m.sender,fontWeight=if(m.unread) FontWeight.Bold else FontWeight.Normal); Text(m.subject,maxLines=1,overflow=TextOverflow.Ellipsis); Text(m.body,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall); Text(accounts.first{it.id==m.accountId}.address,style=MaterialTheme.typography.labelSmall) }
-                                TextButton(onClick={messages=messages.updateMessage(m.key){it.copy(starred=!it.starred)}}){Text(if(m.starred) "★" else "☆")}
+                                TextButton(onClick={toggleStar(m.key)}){Text(if(m.starred) "★" else "☆")}
                             }; HorizontalDivider()
                         }
                     }
