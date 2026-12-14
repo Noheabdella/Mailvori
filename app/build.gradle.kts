@@ -4,6 +4,8 @@ android {
     compileSdk = 35
     defaultConfig { applicationId = "com.mailvori.android"; minSdk = 29; targetSdk = 35; versionCode = 1; versionName = "0.1.0-dev" }
     buildFeatures { compose = true }
+    // Preserve all third-party notices instead of dropping duplicate resources.
+    packaging { resources { merges += "META-INF/NOTICE.md" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }
