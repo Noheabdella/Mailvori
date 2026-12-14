@@ -19,4 +19,5 @@ fun main() {
     check(!updated[0].unread && updated[1]==b && updated[2]==c)
     check(runCatching { all.updateMessage(a.key){it.copy(accountId="b")} }.isFailure)
     println("12 inbox smoke checks passed")
+    checkMailboxIsolation()
 }
