@@ -114,8 +114,23 @@ private fun smtpSubmission(tls: SSLContext) {
         }
         check(data.any { it.contains("fixture-body") })
         output.reply("250 2.0.0 accepted")
-        check(input.command().equals("QUIT", true))
-        output.reply("221 bye")
+        // Angus probes the connection via NOOP (or RSET) from isConnected()
+        // before closing. Permit only these harmless housekeeping commands
+        // after DATA acceptance, not a second transaction or authentication.
+        var closed = false
+        repeat(4) {
+            if (!closed) {
+                when (input.command().uppercase(java.util.Locale.ROOT)) {
+                    "NOOP", "RSET" -> output.reply("250 OK")
+                    "QUIT" -> {
+                        output.reply("221 bye")
+                        closed = true
+                    }
+                    else -> error("Unexpected command after SMTP DATA acceptance")
+                }
+            }
+        }
+        check(closed) { "SMTP session did not close with QUIT" }
     }
     val result = connection("localhost", port, MailTlsMode.Implicit)
         .sendPlainText(SECRET, "recipient@example.test", "fixture subject", "fixture-body")
