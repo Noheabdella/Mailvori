@@ -21,4 +21,5 @@ fun main() {
     println("12 inbox smoke checks passed")
     checkMailboxIsolation()
     checkTransportPolicy()
+    checkCredentialEnvelope()
 }
