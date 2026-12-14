@@ -1,4 +1,7 @@
 plugins { id("org.jetbrains.kotlin.jvm") }
+dependencies {
+    implementation("org.eclipse.angus:jakarta.mail:2.0.5")
+}
 kotlin {
     jvmToolchain(17)
     sourceSets.named("test") { kotlin.srcDir(rootProject.file("tests")) }
