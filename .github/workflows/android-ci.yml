@@ -88,6 +88,8 @@ jobs:
           echo "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  $archive" | sha256sum --check
           unzip -q "$archive" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
+      - name: Verify build retry policy
+        run: bash ci/test-verify-android.sh
       - name: Compile debug APK and run checks
         run: bash ci/verify-android.sh
       - name: Validate UI test selectors
