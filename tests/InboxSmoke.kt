@@ -20,4 +20,5 @@ fun main() {
     check(runCatching { all.updateMessage(a.key){it.copy(accountId="b")} }.isFailure)
     println("12 inbox smoke checks passed")
     checkMailboxIsolation()
+    checkTransportPolicy()
 }
