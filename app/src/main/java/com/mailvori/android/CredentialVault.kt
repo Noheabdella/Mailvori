@@ -29,6 +29,11 @@ class CredentialVault(context: Context) {
 
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
+    // android.util.AtomicFile does not expose exists() in the public SDK.
+    // A legacy backup is also a committed record; openRead restores it.
+    private fun hasEnvelope(file: AtomicFile): Boolean =
+        file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()
+
     private fun key(alias: String, create: Boolean): SecretKey {
         val store = keyStore()
         val existing = store.getKey(alias, null)
@@ -51,7 +56,7 @@ class CredentialVault(context: Context) {
         check(directory.isDirectory || directory.mkdirs()) { "Credential directory unavailable" }
         val file = AtomicFile(File(directory, id))
         val alias = "mailvori.credential.v1." + id
-        val envelope = CredentialEnvelope.seal(accountId, key(alias, !file.exists()), secret)
+        val envelope = CredentialEnvelope.seal(accountId, key(alias, !hasEnvelope(file)), secret)
         val stream = file.startWrite()
         try {
             stream.write(envelope)
@@ -65,7 +70,7 @@ class CredentialVault(context: Context) {
     fun read(accountId: String): ByteArray? = synchronized(lock) {
         val id = identifier(accountId)
         val file = AtomicFile(File(directory, id))
-        if (!file.exists()) return@synchronized null
+        if (!hasEnvelope(file)) return@synchronized null
         val envelope = file.openRead().use { stream ->
             val buffer = ByteArray(CredentialEnvelope.MAX_ENVELOPE_BYTES + 1)
             var size = 0
