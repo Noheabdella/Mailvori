@@ -9,6 +9,7 @@ import jakarta.mail.UIDFolder
 import jakarta.mail.internet.ContentType
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
+import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.Date
 import java.util.Properties
@@ -114,7 +115,7 @@ class TlsMailTransport(private val connection: MailConnection) {
             require(uids.uidValidity > 0) { "Invalid mailbox UID validity" }
             return operation(inbox, uids)
         } finally {
-            try { if (folder?.isOpen == true) folder.close(false) } catch (_: MessagingException) {}
+            try { folder?.let { if (it.isOpen) it.close(false) } } catch (_: MessagingException) {}
             try { if (store.isConnected) store.close() } catch (_: MessagingException) {}
         }
     }
@@ -123,7 +124,7 @@ class TlsMailTransport(private val connection: MailConnection) {
         require(limit in 1..100)
         return withInbox(secret) { inbox, uids ->
             val count = inbox.messageCount
-            if (count == 0) emptyList() else
+            if (count <= 0) emptyList() else
                 inbox.getMessages(maxOf(1, count - limit + 1), count).reversed().map { message ->
                     val uid = uids.getUID(message)
                     require(uid > 0) { "Invalid message UID" }
@@ -145,9 +146,15 @@ class TlsMailTransport(private val connection: MailConnection) {
             require(message.isMimeType("text/plain")) { "Only single-part plain text is supported" }
             val charset = ContentType(message.contentType).getParameter("charset") ?: "US-ASCII"
             message.inputStream.use { stream ->
-                val bytes = stream.readNBytes(65537)
-                require(bytes.size <= 65536) { "Message exceeds preview limit" }
-                String(bytes, Charset.forName(charset))
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (true) {
+                    val n = stream.read(buffer)
+                    if (n < 0) break
+                    require(output.size() + n <= 65536) { "Message exceeds preview limit" }
+                    output.write(buffer, 0, n)
+                }
+                String(output.toByteArray(), Charset.forName(charset))
             }
         }
     }
