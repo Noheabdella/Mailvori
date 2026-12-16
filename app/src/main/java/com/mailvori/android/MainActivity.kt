@@ -26,11 +26,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val state = ViewModelProvider(this)[MailvoriState::class.java]
+        val liveState = ViewModelProvider(this)[LiveMailState::class.java]
         setContent {
             val dark = isSystemInDarkTheme()
-            var live by remember { mutableStateOf(false) }
             MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xFFA8C4E6)) else lightColorScheme(primary=Color(0xFF405B78))) {
-                if(live) LiveMailSession { live = false } else Mailvori(state) { live = true }
+                if(liveState.isOpen) LiveMailSession(liveState) else Mailvori(state) { liveState.open() }
             }
         }
     }

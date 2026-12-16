@@ -187,6 +187,23 @@ class Smoke:
         self.tap("Interview invitation")
         self.expect("Unstar", True)
         print("PASS account-scoped star isolation for duplicate provider IDs", flush=True)
+        # Route and nonsecret account form must survive Activity recreation.
+        self.tap("Back", True)
+        self.tap("Live mail test", True)
+        self.expect("Live mail experiment", True)
+        self.tap("Email address")
+        self.adb("shell", "input", "text", "fixture@example.invalid")
+        self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        self.expect("fixture@example.invalid")
+        self.set_night(True)
+        self.expect("Live mail experiment", True)
+        self.expect("fixture@example.invalid")
+        self.set_night(False)
+        self.expect("Live mail experiment", True)
+        self.expect("fixture@example.invalid")
+        if self.adb("shell", "pidof", PACKAGE).strip() != pid:
+            raise AssertionError("Process restarted during live-session configuration change")
+        print("PASS live session route and account form survive recreation", flush=True)
         print("NOT RUN: real provider auth/sync, sending, persistent drafts, "
               "offline recovery, encryption, attachments, accessibility audit; "
               "prototype features or separate test infrastructure required.", flush=True)

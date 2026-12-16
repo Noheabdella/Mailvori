@@ -14,26 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.mailvori.model.DeliveryOutcome
-import com.mailvori.model.InboxHeader
-import com.mailvori.model.MailConnection
-import com.mailvori.model.MailEndpoint
-import com.mailvori.model.MailTlsMode
-import com.mailvori.model.TlsMailTransport
-import java.util.UUID
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Explicit single-account test session, separated from seeded preview mail.
- * No saved state, credential files, background sync or automatic retries.
+ * No durable saved state, credential files, background sync or automatic retries.
  * Use disposable mailboxes only until runtime/security validation completes.
  */
 @Composable
-internal fun LiveMailSession(onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
+internal fun LiveMailSession(state: LiveMailState): Unit = with(state) {
     val activity = LocalActivity.current
     DisposableEffect(activity) {
         val window = activity?.window
@@ -46,68 +34,9 @@ internal fun LiveMailSession(onBack: () -> Unit) {
         }
     }
 
-    val accountId = remember { UUID.randomUUID().toString() }
-    var address by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var incomingHost by remember { mutableStateOf("") }
-    var incomingPort by remember { mutableStateOf("993") }
-    var incomingUpgrade by remember { mutableStateOf(false) }
-    var outgoingHost by remember { mutableStateOf("") }
-    var outgoingPort by remember { mutableStateOf("465") }
-    var outgoingUpgrade by remember { mutableStateOf(false) }
+    // Do not restore the credential on recreation.
     var secret by remember { mutableStateOf("") }
-    var connection by remember { mutableStateOf<MailConnection?>(null) }
-    var headers by remember { mutableStateOf<List<InboxHeader>>(emptyList()) }
-    var selected by remember { mutableStateOf<InboxHeader?>(null) }
-    var reader by remember { mutableStateOf<String?>(null) }
-    var recipient by remember { mutableStateOf("") }
-    var subject by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var composing by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var uncertain by remember { mutableStateOf(false) }
-
-    fun configure(): MailConnection = MailConnection(
-        accountId, address.trim(), username.ifBlank { address.trim() }.trim(),
-        MailEndpoint(incomingHost.trim(), incomingPort.toInt(),
-            if (incomingUpgrade) MailTlsMode.StartTls else MailTlsMode.Implicit),
-        MailEndpoint(outgoingHost.trim(), outgoingPort.toInt(),
-            if (outgoingUpgrade) MailTlsMode.StartTls else MailTlsMode.Implicit)
-    )
-
-    // Capture the password for one explicitly initiated operation only. Never
-    // put it in a SavedStateHandle, preferences, logs, or navigation arguments.
-    fun <T> perform(action: (String) -> T, success: (T) -> Unit) {
-        if (busy || secret.isEmpty()) return
-        val password = secret
-        secret = ""
-        busy = true
-        status = "Operation in progress"
-        scope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) { action(password) }
-                success(result)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Server exception text can contain private account data.
-                status = "Operation failed. Verify credentials, server settings and TLS. No automatic retry."
-            } finally {
-                busy = false
-            }
-        }
-    }
-
-    fun refresh(config: MailConnection) {
-        perform({ password -> TlsMailTransport(config).listInbox(password) }) { items ->
-            connection = config
-            headers = items
-            selected = null
-            reader = null
-            status = "Inbox refreshed: ${items.size} recent messages"
-        }
-    }
+    fun consumeSecret(): String = secret.also { secret = "" }
 
     fun leave() {
         if (busy) return
@@ -115,7 +44,7 @@ internal fun LiveMailSession(onBack: () -> Unit) {
         when {
             composing -> composing = false
             selected != null -> { selected = null; reader = null }
-            else -> onBack()
+            else -> close()
         }
     }
     BackHandler { leave() }
@@ -129,9 +58,10 @@ internal fun LiveMailSession(onBack: () -> Unit) {
             TextButton(onClick = { leave() }, enabled = !busy) { Text("Back") }
             Text("Live mail experiment", style = MaterialTheme.typography.headlineSmall)
         }
-        Text("Disposable test accounts only. One account, plain text, no saved credentials or offline mail.",
+        Text("Disposable test accounts only. One account, plain text, no saved credentials or offline mail. After process restart, check the server before resending.",
             style = MaterialTheme.typography.bodySmall)
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (uncertain) Text("A prior submission may have succeeded. Sending is disabled for this session.")
         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
         val config = connection
@@ -176,7 +106,7 @@ internal fun LiveMailSession(onBack: () -> Unit) {
                 if (candidate == null) {
                     secret = ""
                     status = "Invalid email or server configuration."
-                } else refresh(candidate)
+                } else refresh(candidate, consumeSecret())
             }) { Text("Authenticate and load inbox") }
             composing -> {
                 OutlinedTextField(recipient, { recipient = it.take(320) }, label = { Text("To") },
@@ -187,22 +117,7 @@ internal fun LiveMailSession(onBack: () -> Unit) {
                     enabled = !busy, modifier = Modifier.fillMaxWidth(), minLines = 4)
                 if (uncertain) Text("Previous submission is uncertain. Check the recipient/server before starting another session. Sending is disabled here.")
                 Button(enabled = canAct && recipient.isNotBlank() && !uncertain, onClick = {
-                    val to = recipient
-                    val title = subject
-                    val message = body
-                    perform({ password -> TlsMailTransport(config).sendPlainText(password, to, title, message) }) { result ->
-                        when (result) {
-                            DeliveryOutcome.Accepted -> {
-                                status = "SMTP server accepted the message. Final delivery is not confirmed."
-                                recipient = ""; subject = ""; body = ""; composing = false
-                            }
-                            DeliveryOutcome.NotSubmitted -> status = "Connection or authentication failed before submission."
-                            DeliveryOutcome.Uncertain -> {
-                                uncertain = true
-                                status = "Submission uncertain. Do not resend automatically."
-                            }
-                        }
-                    }
+                    submit(config, consumeSecret())
                 }) { Text("Submit email") }
             }
             selected != null -> {
@@ -210,17 +125,13 @@ internal fun LiveMailSession(onBack: () -> Unit) {
                 Text(header.subject.ifBlank { "(no subject)" }, style = MaterialTheme.typography.titleLarge)
                 Text(header.sender)
                 Button(enabled = canAct, onClick = {
-                    check(header.accountId == config.accountId)
-                    perform({ password -> TlsMailTransport(config).readPlainText(password, header.uidValidity, header.uid) }) {
-                        reader = it
-                        status = "Plain-text message loaded"
-                    }
+                    read(config, header, consumeSecret())
                 }) { Text("Read plain text") }
                 reader?.let { Text(it) }
             }
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = canAct, onClick = { refresh(config) }) { Text("Refresh live inbox") }
+                    Button(enabled = canAct, onClick = { refresh(config, consumeSecret()) }) { Text("Refresh live inbox") }
                     OutlinedButton(enabled = !busy, onClick = { secret = ""; composing = true }) { Text("New live message") }
                 }
                 if (headers.isEmpty()) Text("No messages returned")
