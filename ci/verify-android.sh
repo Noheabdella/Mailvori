@@ -10,13 +10,21 @@ rate_limited() {
         /^e: |^error:|Exception in thread|Lint found [1-9][0-9]* errors|[0-9]+ tests? completed, [1-9][0-9]* failed/ { bad=1 }
         /^\* What went wrong:$/ { if (++sections > 1) bad=1; active=1; next }
         /^\* / { active=0 }
+        # Gradle may collapse repeated causes at the end of a dependency tree.
+        # Accept only the exact terminal summary after a fully classified 429 leaf.
+        active && /^> There (is 1 more failure|are [1-9][0-9]* more failures) with identical causes\.$/ {
+            if (summary || !leaf429 || !hits) bad=1
+            summary=1; next
+        }
         active && /^[[:space:]]*> / {
+            if (summary) bad=1
+            required=0
             match($0, /[^ ]/); depth=RSTART
             cause=substr($0,depth+2)
-            if (seen && depth <= previous && !leaf429) bad=1
+            if (seen && ((depth <= previous && !leaf429) || (depth > previous && leaf429))) bad=1
             seen=1; previous=depth; leaf429=0
             if (cause ~ /^Could not (GET|HEAD) / && cause ~ /Received status code 429 from server: Too Many Requests$/) { leaf429=1; hits++ }
-            else if (cause !~ /^Could not (resolve |resolve all |download |get resource |find )/ && cause !~ /^Could not (GET|HEAD) /) bad=1
+            else if (cause !~ /^Could not (resolve |resolve all |download |get resource |find )/ && cause !~ /^Could not (GET|HEAD) / && cause !~ /^Could not parse POM https:\/\/[^[:space:]]+$/) bad=1
             # Missing artifacts and non-429 HTTP failures are not transient 429s.
             if (cause ~ /^Could not find / || (cause ~ /^Could not (GET|HEAD) / && !leaf429)) bad=1
             next

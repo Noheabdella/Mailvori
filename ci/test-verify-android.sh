@@ -12,7 +12,7 @@ n=$((n+1))
 printf '%s\n' "$n" >"$COUNT"
 case "$SCENARIO" in
   success) exit 0 ;;
-  recover|task429) if [[ "$n" -gt 1 ]]; then exit 0; fi ;;
+  recover|task429|pom429|summary429) if [[ "$n" -gt 1 ]]; then exit 0; fi ;;
   other) echo 'Unrelated failure'; exit 7 ;;
   compile) echo 'e: file:///src/Main.kt:1:1 Unresolved reference' ;;
   lint) echo 'Lint found 1 errors' ;;
@@ -35,6 +35,22 @@ cat <<'CAUSE'
          > Could not GET 'https://example.invalid/fixture.pom'. Received status code 429 from server: Too Many Requests
 CAUSE
 case "$SCENARIO" in
+  pom429|summary429)
+    cat <<'POM'
+   > Could not resolve org.example:plugin:1.0.
+     Required by:
+         root project : > org.example:plugin:1.0
+      > Could not resolve org.example:plugin:1.0.
+         > Could not parse POM https://example.invalid/plugin.pom
+            > Could not resolve org.example:bom:1.0.
+               > Could not resolve org.example:bom:1.0.
+                  > Could not get resource 'https://example.invalid/bom.pom'.
+                     > Could not GET 'https://example.invalid/bom.pom'. Received status code 429 from server: Too Many Requests
+POM
+    if [[ "$SCENARIO" == summary429 ]]; then echo '> There are 26 more failures with identical causes.'; fi ;;
+  badpom) printf "   > Could not resolve org.example:other:1.0.\n      > Could not parse POM https://example.invalid/other.pom\n" ;;
+  badsummary) printf '> There are 26 more failures with identical causes.\n   > Compilation error. See log for more details\n' ;;
+  unknownsummary) printf '   > Could not resolve org.example:unknown:1.0.\n> There are 26 more failures with identical causes.\n' ;;
   mixed) printf "   > Could not resolve org.example:other:1.0.\n      > Could not GET 'https://example.invalid/other.pom'. Received status code 403 from server: Forbidden\n" ;;
   unknown) echo '   > Could not resolve org.example:unknown:1.0.' ;;
   nondep) echo '   > Compilation error. See log for more details' ;;
@@ -70,4 +86,9 @@ check_case mixed 6 1
 check_case unknown 6 1
 check_case nondep 6 1
 check_case other 7 1
-echo 'PASS: 12 bounded retry policy scenarios'
+check_case pom429 0 2
+check_case summary429 0 2
+check_case badpom 6 1
+check_case badsummary 6 1
+check_case unknownsummary 6 1
+echo 'PASS: 17 bounded retry policy scenarios' 
