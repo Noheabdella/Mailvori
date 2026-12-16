@@ -88,8 +88,10 @@ jobs:
           echo "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  $archive" | sha256sum --check
           unzip -q "$archive" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
+      - name: Verify build retry policy
+        run: bash ci/test-verify-android.sh
       - name: Compile debug APK and run checks
-        run: gradle --no-daemon :core:model:check :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+        run: bash ci/verify-android.sh
       - name: Validate UI test selectors
         run: python3 tests/emulator_smoke.py --self-test
       - name: Run simulated live Android user journeys
@@ -135,10 +137,18 @@ jobs:
           adb -s emulator-5554 shell settings put global transition_animation_scale 0
           adb -s emulator-5554 shell settings put global animator_duration_scale 0
           python3 tests/emulator_smoke.py --serial emulator-5554 --apk app/build/outputs/apk/debug/app-debug.apk
+      - name: Record verified APK checksum
+        shell: bash
+        run: |
+          cd app/build/outputs/apk/debug
+          sha256sum app-debug.apk > SHA256SUMS
+          sha256sum --check SHA256SUMS
       - name: Upload debug APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: mailvori-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
