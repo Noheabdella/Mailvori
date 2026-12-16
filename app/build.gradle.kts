@@ -11,6 +11,7 @@ android {
 }
 dependencies {
     implementation(project(":core:model"))
+    testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3")

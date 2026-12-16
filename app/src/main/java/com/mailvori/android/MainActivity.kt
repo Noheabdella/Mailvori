@@ -26,9 +26,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val state = ViewModelProvider(this)[MailvoriState::class.java]
+        val liveState = ViewModelProvider(this)[LiveMailState::class.java]
         setContent {
             val dark = isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xFFA8C4E6)) else lightColorScheme(primary=Color(0xFF405B78))) { Mailvori(state) }
+            MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xFFA8C4E6)) else lightColorScheme(primary=Color(0xFF405B78))) {
+                if(liveState.isOpen) LiveMailSession(liveState) else Mailvori(state) { liveState.open() }
+            }
         }
     }
 }
@@ -82,7 +85,7 @@ class MailvoriState : ViewModel() {
     var pending by mutableStateOf(all)
 }
 
-@Composable private fun Mailvori(state: MailvoriState): Unit = with(state) {
+@Composable private fun Mailvori(state: MailvoriState, openLive: () -> Unit): Unit = with(state) {
     val current = messages.find { it.key == opened }
     BackHandler(enabled = panel.isNotEmpty() || opened != null || composing) { when { panel.isNotEmpty() -> panel=""; composing -> composing=false; else -> opened=null } }
     Surface(Modifier.fillMaxSize()) {
@@ -124,7 +127,7 @@ class MailvoriState : ViewModel() {
                             }; HorizontalDivider()
                         }
                     }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) { Button(onClick={from=accounts.first{it.id in selected}.id;recipient="";subject="";body="";composing=true}){Text("Compose")}}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { TextButton(onClick=openLive) { Text("Live mail test") }; Button(onClick={from=accounts.first{it.id in selected}.id;recipient="";subject="";body="";composing=true}){Text("Compose")}}
                 }
             }
         }
