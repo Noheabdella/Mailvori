@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "com.mailvori.android"
     compileSdk = 35
-    defaultConfig { applicationId = "com.mailvori.android"; minSdk = 29; targetSdk = 35; versionCode = 1; versionName = "0.1.0-dev" }
+    defaultConfig { applicationId = "com.mailvori.android"; minSdk = 29; targetSdk = 35; versionCode = 2; versionName = "0.2.0-ui-dev" }
     buildFeatures { compose = true }
     // Preserve all third-party notices instead of dropping duplicate resources.
     packaging { resources { merges += setOf("META-INF/NOTICE.md", "META-INF/LICENSE.md") } }
@@ -18,3 +18,4 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
 }
+
