@@ -55,6 +55,7 @@ class Smoke:
         if not re.fullmatch(r"emulator-\d+", serial):
             raise ValueError("Only an explicitly selected emulator is allowed")
         self.serial = serial
+        self.live_route = False
         if self.adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
             if self.adb("shell", "getprop", "ro.boot.qemu").strip() != "1":
                 raise RuntimeError("Selected target is not an Android emulator")
@@ -145,7 +146,10 @@ class Smoke:
         self.screenshot("02-mailbox-drawer")
         self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
         self.expect("Interview invitation")
-        self.tap("Interview invitation")
+        self.tap("Select Interview invitation", True)
+        self.expect("1 selected", True)
+        self.tap("Clear selection", True)
+        self.tap("Open message: Interview invitation", True)
         self.expect("Reply", True)
         self.expect("Forward", True)
         self.expect("We would like to schedule an interview with you.")
@@ -176,20 +180,20 @@ class Smoke:
         print("PASS reader, reply, draft retention and explicitly simulated send", flush=True)
 
         self.folder("Inbox")
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.tap("Archive", True)
-        self.expect("Moved to Archive")
+        self.expect("Inbox", True)
         self.folder("Archive")
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.expect("Restore to Inbox", True)
         self.tap("Restore to Inbox", True)
         self.folder("Inbox")
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.tap("Move to trash", True)
         self.expect("Move to Trash?", True)
         self.tap("Move to Trash", True)
         self.folder("Trash")
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.tap("Restore to Inbox", True)
         self.folder("Inbox")
         self.expect("Interview invitation")
@@ -203,7 +207,7 @@ class Smoke:
         self.tap("Include hello@example.net", True)
         self.tap("Apply", True)
         self.expect("1 account", True)
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.expect("Unstar", True)
         pid = self.adb("shell", "pidof", PACKAGE).strip()
         if not pid:
@@ -228,7 +232,7 @@ class Smoke:
         self.tap("Include alex@example.com", True)
         self.tap("Include work@example.org", True)
         self.tap("Apply", True)
-        self.tap("New sign-in detected")
+        self.tap("Open message: New sign-in detected", True)
         self.expect("Star", True)
         self.tap("Star", True)
         self.expect("Unstar", True)
@@ -239,7 +243,7 @@ class Smoke:
         self.tap("Include work@example.org", True)
         self.tap("Include alex@example.com", True)
         self.tap("Apply", True)
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.expect("Unstar", True)
         self.tap("Back", True)
         print("PASS account-scoped star isolation for duplicate provider IDs", flush=True)
@@ -249,6 +253,7 @@ class Smoke:
         self.screenshot("05-inbox-dark")
         self.set_night(False)
         self.tap("Menu", True)
+        self.live_route = True
         self.tap("Add account", True)
         self.expect("Live mail experiment", True)
         self.tap("Email address")
@@ -279,7 +284,22 @@ def main():
         return
     if not args.serial or not args.apk or not args.apk.is_file():
         parser.error("--serial and an existing --apk are required")
-    Smoke(args.serial).run(args.apk)
+    smoke = Smoke(args.serial)
+    try:
+        smoke.run(args.apk)
+    except Exception:
+        if not smoke.live_route:
+            try:
+                smoke.screenshot("failure")
+                smoke.adb("shell", "uiautomator", "dump", DUMP, timeout=12)
+                xml = smoke.adb("shell", "cat", DUMP, timeout=10)
+                # Only synthetic/demo data is present before entering the live route.
+                for node in ET.fromstring(xml).iter("node"):
+                    if node.get("package") == PACKAGE:
+                        print("DEMO NODE", node.get("text"), node.get("content-desc"), node.get("bounds"), flush=True)
+            except Exception as diagnostic:
+                print("Demo diagnostic unavailable:", diagnostic, flush=True)
+        raise
 
 
 if __name__ == "__main__":
