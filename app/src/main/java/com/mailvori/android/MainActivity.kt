@@ -226,10 +226,6 @@ internal class MailvoriState : ViewModel() {
                         Spacer(Modifier.width(12.dp)); Column { Text("Mailvori",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold); Text("Demo mailbox",style=MaterialTheme.typography.bodySmall) }
                     }
                     NavigationDrawerItem(label={Text("All accounts")},selected=selected==all,icon={MailGlyph("accounts")},onClick={selected=all;go(Folder.Inbox)})
-                    demoAccounts.forEach { a ->
-                        NavigationDrawerItem(label={Column{Text(a.provider);Text(a.address,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}},selected=selected==setOf(a.id),icon={Avatar(a.provider,a.id,32)},onClick={selected=setOf(a.id);go(Folder.Inbox)})
-                    }
-                    NavigationDrawerItem(label={Text("Manage accounts")},selected=false,icon={MailGlyph("accounts")},onClick={pending=selected;panel="accounts";scope.launch{drawer.close()}})
                     NavigationDrawerItem(label={Text("Add account")},selected=false,icon={MailGlyph("add")},onClick={scope.launch { drawer.close(); openLive() }})
                     HorizontalDivider(Modifier.padding(vertical=8.dp))
                     Folder.entries.forEach { f ->
@@ -238,8 +234,14 @@ internal class MailvoriState : ViewModel() {
                             Folder.Drafts -> drafts.count { it.account in selected }
                             else -> 0
                         }
-                        NavigationDrawerItem(label={Text(f.title)},selected=folder==f && category==null,icon={MailGlyph(f.icon)},badge={if(count>0)Text(count.toString())},onClick={go(f)})
+                        NavigationDrawerItem(modifier=Modifier.semanticsFor("Open ${f.title} folder"),label={Text(f.title)},selected=folder==f && category==null,icon={MailGlyph(f.icon)},badge={if(count>0)Text(count.toString())},onClick={go(f)})
                     }
+                    HorizontalDivider(Modifier.padding(vertical=8.dp))
+                    Text("Accounts",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge)
+                    demoAccounts.forEach { a ->
+                        NavigationDrawerItem(label={Column{Text(a.provider);Text(a.address,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}},selected=selected==setOf(a.id),icon={Avatar(a.provider,a.id,32)},onClick={selected=setOf(a.id);go(Folder.Inbox)})
+                    }
+                    NavigationDrawerItem(label={Text("Manage accounts")},selected=false,icon={MailGlyph("accounts")},onClick={pending=selected;panel="accounts";scope.launch{drawer.close()}})
                     HorizontalDivider(Modifier.padding(vertical=8.dp))
                     Text("Categories",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge)
                     categories.forEach { c -> NavigationDrawerItem(label={Text(c)},selected=folder==Folder.Inbox&&category==c,icon={MailGlyph("tag")},onClick={go(Folder.Inbox,c)}) }
