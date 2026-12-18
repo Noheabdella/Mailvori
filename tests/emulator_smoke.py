@@ -116,7 +116,14 @@ class Smoke:
 
     def folder(self, name):
         self.tap("Menu", True)
-        self.tap(name)
+        # Small devices may need to scroll the drawer.
+        name = "Open " + name + " folder"
+        try:
+            x, y = self.find(name, seconds=4)
+        except AssertionError:
+            self.adb("shell", "input", "swipe", "150", "650", "150", "240", "400")
+            x, y = self.find(name, seconds=15)
+        self.adb("shell", "input", "tap", str(x), str(y))
 
     def run(self, apk):
         output = self.adb("install", "-r", str(apk.resolve()), timeout=120)
