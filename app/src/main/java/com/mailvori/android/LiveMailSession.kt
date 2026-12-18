@@ -132,7 +132,7 @@ import androidx.compose.ui.unit.dp
                             HorizontalDivider(Modifier.padding(start=60.dp))
                         }
                     }
-                    ExtendedFloatingActionButton(onClick={if(!busy)composing=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),icon={MailGlyph("edit",tint=MaterialTheme.colorScheme.onPrimaryContainer)},text={Text("Compose")})
+                    if(!busy)ExtendedFloatingActionButton(onClick={composing=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),icon={MailGlyph("edit",tint=MaterialTheme.colorScheme.onPrimaryContainer)},text={Text("Compose")})
                 }
             }
         }
