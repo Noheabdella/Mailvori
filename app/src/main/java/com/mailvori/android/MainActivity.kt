@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,27 +47,7 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightStatusBars=!dark
                 controller.isAppearanceLightNavigationBars=!dark
             }
-            MaterialTheme(colorScheme = if (dark) darkColorScheme(
-                primary = Color(0xFF82DBCE), onPrimary = Color(0xFF00382F),
-                primaryContainer = Color(0xFF124E45), onPrimaryContainer = Color(0xFFB9F4E9),
-                secondary = Color(0xFFB2D0CB), onSecondary = Color(0xFF203634),
-                secondaryContainer = Color(0xFF25443F), onSecondaryContainer = Color(0xFFC7E7E0),
-                surfaceContainerLow = Color(0xFF172327), surfaceContainer = Color(0xFF1D2C30),
-                surfaceContainerHigh = Color(0xFF29383C), surfaceContainerHighest = Color(0xFF35454B),
-                background = Color(0xFF11191D), surface = Color(0xFF11191D),
-                surfaceVariant = Color(0xFF243238), onSurfaceVariant = Color(0xFFB5C6CA),
-                outlineVariant = Color(0xFF35454B)
-            ) else lightColorScheme(
-                primary = Color(0xFF146D61), onPrimary = Color.White,
-                primaryContainer = Color(0xFFD3F1EA), onPrimaryContainer = Color(0xFF123D35),
-                secondary = Color(0xFF426761), onSecondary = Color.White,
-                secondaryContainer = Color(0xFFD8EBE5), onSecondaryContainer = Color(0xFF123D35),
-                surfaceContainerLow = Color(0xFFF2F7F5), surfaceContainer = Color(0xFFEDF3F0),
-                surfaceContainerHigh = Color(0xFFE6EFEB), surfaceContainerHighest = Color(0xFFDEE9E5),
-                background = Color(0xFFFAFCFB), surface = Color(0xFFFAFCFB),
-                surfaceVariant = Color(0xFFE8F0EF), onSurfaceVariant = Color(0xFF405452),
-                outlineVariant = Color(0xFFD2DEDB)
-            )) {
+            MailvoriTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     if (liveState.isOpen) LiveMailSession(liveState) else Mailvori(state) { liveState.open() }
                 }
@@ -233,14 +215,14 @@ internal class MailvoriState : ViewModel() {
         drawerState = drawer,
         gesturesEnabled = current == null && draft == null && sentOpened == null,
         drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.width(310.dp)) {
+            ModalDrawerSheet(modifier = Modifier.width(296.dp),drawerContainerColor=MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
                     Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer) { Box(Modifier.size(44.dp),contentAlignment=Alignment.Center) { MailGlyph("inbox", tint=MaterialTheme.colorScheme.onPrimaryContainer) } }
+                        Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.primaryContainer) { Box(Modifier.size(44.dp),contentAlignment=Alignment.Center) { MailGlyph("mail", tint=MaterialTheme.colorScheme.onPrimaryContainer,size=26) } }
                         Spacer(Modifier.width(12.dp)); Column { Text("Mailvori",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold); Text("Demo mailbox",style=MaterialTheme.typography.bodySmall) }
                     }
-                    NavigationDrawerItem(label={Text("All accounts")},selected=selected==all,icon={MailGlyph("accounts")},onClick={selected=all;go(Folder.Inbox)})
-                    NavigationDrawerItem(label={Text("Add account")},selected=false,icon={MailGlyph("add")},onClick={scope.launch { drawer.close(); openLive() }})
+                    NavigationDrawerItem(label={Text("All accounts")},selected=false,icon={MailGlyph("accounts")},badge={if(selected==all)MailGlyph("check",size=18,tint=MaterialTheme.colorScheme.primary)},shape=MaterialTheme.shapes.small,onClick={selected=all;go(Folder.Inbox)})
+                    NavigationDrawerItem(label={Text("Add account")},selected=false,icon={MailGlyph("add")},shape=MaterialTheme.shapes.small,onClick={scope.launch { drawer.close(); openLive() }})
                     HorizontalDivider(Modifier.padding(vertical=8.dp))
                     Folder.entries.forEach { f ->
                         val count = when(f) {
@@ -248,7 +230,7 @@ internal class MailvoriState : ViewModel() {
                             Folder.Drafts -> drafts.count { it.account in selected }
                             else -> 0
                         }
-                        NavigationDrawerItem(modifier=Modifier.semanticsFor("Open ${f.title} folder"),label={Text(f.title)},selected=folder==f && category==null,icon={MailGlyph(f.icon)},badge={if(count>0)Text(count.toString())},onClick={go(f)})
+                        NavigationDrawerItem(modifier=Modifier.semanticsFor("Open ${f.title} folder"),label={Text(f.title)},selected=folder==f && category==null,shape=MaterialTheme.shapes.small,icon={MailGlyph(f.icon)},badge={if(count>0)Text(count.toString())},onClick={go(f)})
                     }
                     HorizontalDivider(Modifier.padding(vertical=8.dp))
                     Text("Accounts",Modifier.padding(12.dp),style=MaterialTheme.typography.labelLarge)
@@ -312,48 +294,55 @@ internal class MailvoriState : ViewModel() {
                                 MailAction("refresh","Refresh"){notify("Demo mailbox is up to date. Add an account to receive real mail.")}
                             }
                         }
-                        OutlinedTextField(search,{search=it;checked=emptySet()},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),
-                            shape=RoundedCornerShape(24.dp),singleLine=true,placeholder={Text("Search mail")},
-                            leadingIcon={MailGlyph("search")},trailingIcon={if(search.isNotEmpty())MailAction("close","Clear search"){search=""} else MailAction("filter","Filter and sort"){panel="filters"}})
-                        if(folder==Folder.Inbox) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected=category==null,onClick={category=null;checked=emptySet()},label={Text("All mail")})
-                            categories.forEach{c->FilterChip(selected=category==c,onClick={category=c;checked=emptySet()},label={Text(c)})}
+                        MailSearch(search,{search=it;checked=emptySet()},"Search mail",
+                            modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),
+                            trailing={if(search.isNotEmpty())MailAction("close","Clear search"){search=""} else MailAction("filter","Filter and sort"){panel="filters"}})
+                        if(folder==Folder.Inbox) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            MailCategory("All mail",category==null){category=null;checked=emptySet()}
+                            categories.forEach{c->MailCategory(c,category==c){category=c;checked=emptySet()}}
                         }
-                        Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically) {
                             Text(if(folder==Folder.Drafts||folder==Folder.Sent) "This session" else "${visible.size} messages",Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            if(folder!=Folder.Drafts&&folder!=Folder.Sent) TextButton(onClick={panel="filters"},contentPadding=PaddingValues(0.dp)){Text(if(filter==Filter.All) sort.name else "${filter.name} · ${sort.name}")}
+                            if(folder!=Folder.Drafts&&folder!=Folder.Sent) TextButton(onClick={panel="filters"},contentPadding=PaddingValues(horizontal=8.dp)){Text(if(filter==Filter.All) sort.name else "${filter.name} · ${sort.name}");Spacer(Modifier.width(4.dp));MailGlyph("chevron",size=16)}
                         }
                         HorizontalDivider()
                         when(folder) {
                             Folder.Drafts,Folder.Sent -> {
                                 val list=(if(folder==Folder.Drafts)drafts else sent).asReversed().filter{d->d.account in selected && (search.isBlank()||listOf(d.to,d.subject,d.body).any{it.contains(search,true)})}
                                 if(list.isEmpty()) EmptyMailbox(if(folder==Folder.Drafts)"No drafts" else "No sent messages",Modifier.weight(1f))
-                                else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=96.dp)){items(list,key={it.id}){d->
+                                else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=12.dp)){items(list,key={it.id}){d->
                                     Row(Modifier.fillMaxWidth().clickable { if(folder==Folder.Drafts)draft=d else sentOpened=d }.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                                         Avatar(d.to.ifBlank{"Draft"},d.account);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){
                                             Text(d.to.ifBlank{"No recipient"},fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                                             Text(d.subject.ifBlank{"(No subject)"},maxLines=1,overflow=TextOverflow.Ellipsis)
                                             Text(d.body,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
                                         }
-                                    };HorizontalDivider(Modifier.padding(start=72.dp))
+                                    };HorizontalDivider(Modifier.padding(start=64.dp))
                                 }}
                             }
                             else -> if(visible.isEmpty()) EmptyMailbox("No matching messages",Modifier.weight(1f))
-                            else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=96.dp)) {
+                            else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=12.dp)) {
                                 items(visible,key={"${it.accountId}:${it.id}"}) { m ->
                                     MailRow(m, m.key in checked, onSelect={checked=if(m.key in checked)checked-m.key else checked+m.key},
                                         onOpen={if(checked.isNotEmpty())checked=if(m.key in checked)checked-m.key else checked+m.key else {markRead(m.key); opened=m.key}},
                                         onStar={toggleStar(m.key)})
-                                    HorizontalDivider(Modifier.padding(start=72.dp))
+                                    HorizontalDivider(Modifier.padding(start=64.dp))
                                 }
                             }
                         }
+                        HorizontalDivider()
+                        Surface(color=MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                                MailAction("inbox","Go to Inbox",tint=if(folder==Folder.Inbox)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant){navigate(Folder.Inbox)}
+                                MailAction("star","Go to Starred",tint=if(folder==Folder.Starred)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant){navigate(Folder.Starred)}
+                                Spacer(Modifier.weight(1f))
+                                MailPrimaryButton("Compose",{newDraft()},icon="edit")
+                            }
+                        }
                     }
-                    ExtendedFloatingActionButton(onClick={newDraft()},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),
-                        icon={MailGlyph("edit",tint=MaterialTheme.colorScheme.onPrimaryContainer)},text={Text("Compose")})
                 }
             }
-            SnackbarHost(snack,Modifier.align(Alignment.BottomCenter).padding(bottom=if(draft==null&&current==null)88.dp else 8.dp))
+            SnackbarHost(snack,Modifier.align(Alignment.BottomCenter).padding(bottom=if(draft==null&&current==null)68.dp else 8.dp))
         }
     }
     when(panel) {
@@ -392,20 +381,20 @@ internal class MailvoriState : ViewModel() {
     }
 }
 
-@Composable private fun Avatar(name: String, account: String, diameter: Int = 44, chosen: Boolean = false) {
-    val color=when(account){"a"->Color(0xFFD6E9D6);"b"->Color(0xFFDCE5F5);else->Color(0xFFF4E1C8)}
+@Composable private fun Avatar(name: String, account: String, diameter: Int = 40, chosen: Boolean = false) {
+    val color=when(account){"a"->Color(0xFFDCE7FC);"b"->Color(0xFFD7EBE2);else->Color(0xFFF3E2D2)}
     Surface(shape=CircleShape,color=if(chosen)MaterialTheme.colorScheme.primary else color,modifier=Modifier.size(diameter.dp)) {
         Box(contentAlignment=Alignment.Center) {
             if(chosen) MailGlyph("check",tint=MaterialTheme.colorScheme.onPrimary)
-            else Text(name.trim().split(" ").filter{it.isNotEmpty()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"?"},color=Color(0xFF203D3A),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
+            else Text(name.trim().split(" ").filter{it.isNotEmpty()}.take(2).joinToString(""){it.take(1).uppercase()}.ifBlank{"?"},color=Color(0xFF293B50),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
         }
     }
 }
 @Composable private fun MailRow(m: Message, chosen:Boolean,onSelect:()->Unit,onOpen:()->Unit,onStar:()->Unit) {
     val account=demoAccounts.first{it.id==m.accountId}
-    Row(Modifier.fillMaxWidth().background(if(chosen)MaterialTheme.colorScheme.primaryContainer else if(m.unread)MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.35f) else MaterialTheme.colorScheme.surface).padding(start=12.dp,end=4.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.Top) {
-        Box(Modifier.size(48.dp).clickable(onClick=onSelect).semanticsFor("Select ${m.subject}"),contentAlignment=Alignment.Center){Avatar(m.sender,m.accountId,44,chosen)}
-        Column(Modifier.weight(1f).clickable(onClick=onOpen).semanticsFor("Open message: ${m.subject}").padding(horizontal=8.dp,vertical=2.dp)) {
+    Row(Modifier.fillMaxWidth().background(if(chosen)MaterialTheme.colorScheme.primaryContainer else if(m.unread)MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface).padding(start=8.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.Top) {
+        Box(Modifier.size(48.dp).clickable(onClick=onSelect).semanticsFor("Select ${m.subject}"),contentAlignment=Alignment.Center){Avatar(m.sender,m.accountId,40,chosen)}
+        Column(Modifier.weight(1f).clickable(onClick=onOpen).semanticsFor("Open message: ${m.subject}").padding(start=6.dp,end=4.dp,top=2.dp,bottom=2.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(m.sender,Modifier.weight(1f),fontWeight=if(m.unread)FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
                 if(m.unread)Box(Modifier.padding(start=4.dp).size(7.dp).background(MaterialTheme.colorScheme.primary,CircleShape))
@@ -414,7 +403,7 @@ internal class MailvoriState : ViewModel() {
             Text(m.subject,fontWeight=if(m.unread)FontWeight.SemiBold else FontWeight.Normal,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)
             Text(m.body,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(top=3.dp)){
-                Text(account.provider,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                Text(account.provider,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(m.attachment){Spacer(Modifier.width(8.dp));MailGlyph("clip",size=14);Text(" Attachment",style=MaterialTheme.typography.labelSmall)}
             }
         }
@@ -454,8 +443,8 @@ internal class MailvoriState : ViewModel() {
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick=onReply,modifier=Modifier.weight(1f)){MailGlyph("reply");Spacer(Modifier.width(8.dp));Text("Reply")}
-            OutlinedButton(onClick=onForward,modifier=Modifier.weight(1f)){MailGlyph("forward");Spacer(Modifier.width(8.dp));Text("Forward")}
+            MailPrimaryButton("Reply",onReply,Modifier.weight(1f),icon="reply")
+            OutlinedButton(onClick=onForward,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=MaterialTheme.shapes.small,contentPadding=PaddingValues(horizontal=10.dp)){MailGlyph("forward");Spacer(Modifier.width(8.dp));Text("Forward")}
         }
     }
 }
@@ -464,45 +453,57 @@ internal class MailvoriState : ViewModel() {
     var accountsOpen by remember{mutableStateOf(false)}
     var showCopies by remember{mutableStateOf(d.cc.isNotBlank()||d.bcc.isNotBlank())}
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start=4.dp,end=12.dp,top=4.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
             MailAction("back","Back",onClick=onBack)
-            Text("New message",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text("New message",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
             MailAction("trash","Discard draft",onClick=onDiscard)
-            IconButton(onClick=onSend,enabled=d.validRecipients(),modifier=Modifier.semanticsFor("Send")){MailGlyph("send",tint=if(d.validRecipients())MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.45f))}
+            MailPrimaryButton("Send",onSend,enabled=d.validRecipients())
         }
         HorizontalDivider()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically){
-                Text("From",Modifier.width(54.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Box(Modifier.weight(1f)){
-                    TextButton(onClick={accountsOpen=true},contentPadding=PaddingValues(4.dp)){Text(demoAccounts.first{it.id==d.account}.address,maxLines=1,overflow=TextOverflow.Ellipsis);MailGlyph("chevron")}
-                    DropdownMenu(expanded=accountsOpen,onDismissRequest={accountsOpen=false}){demoAccounts.filter{it.id in allowedAccounts}.forEach{a->DropdownMenuItem(text={Text(a.address)},onClick={onChange(d.copy(account=a.id));accountsOpen=false})}}
+            Box {
+                Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable{accountsOpen=true}.semanticsFor("Choose sender account").padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text("From",Modifier.width(48.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(demoAccounts.first{it.id==d.account}.address,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.Medium)
+                    Spacer(Modifier.width(8.dp));MailGlyph("chevron",size=20)
                 }
+                DropdownMenu(expanded=accountsOpen,onDismissRequest={accountsOpen=false}){demoAccounts.filter{it.id in allowedAccounts}.forEach{a->DropdownMenuItem(text={Text(a.address)},onClick={onChange(d.copy(account=a.id));accountsOpen=false})}}
             }
             HorizontalDivider()
-            Row(verticalAlignment=Alignment.CenterVertically){
-                ComposeField("To",d.to,{onChange(d.copy(to=it))},Modifier.weight(1f),email=true)
-                TextButton(onClick={showCopies=!showCopies}){Text("Cc/Bcc")}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("To",Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick={showCopies=!showCopies},contentPadding=PaddingValues(horizontal=6.dp)){Text("Cc/Bcc");Spacer(Modifier.width(4.dp));MailGlyph("chevron",size=16)}
             }
+            ComposeField(d.to,{onChange(d.copy(to=it))},"Recipient address","Email address",email=true)
             HorizontalDivider()
-            if(showCopies){ComposeField("Cc",d.cc,{onChange(d.copy(cc=it))},email=true);HorizontalDivider();ComposeField("Bcc",d.bcc,{onChange(d.copy(bcc=it))},email=true);HorizontalDivider()}
-            ComposeField("Subject",d.subject,{onChange(d.copy(subject=it))});HorizontalDivider()
-            TextField(d.body,{onChange(d.copy(body=it))},modifier=Modifier.fillMaxWidth().heightIn(min=160.dp),placeholder={Text("Write your message…")},colors=mailFieldColors())
+            if(showCopies){
+                Text("Cc",Modifier.padding(top=12.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                ComposeField(d.cc,{onChange(d.copy(cc=it))},"Cc address","Email address",email=true);HorizontalDivider()
+                Text("Bcc",Modifier.padding(top=12.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                ComposeField(d.bcc,{onChange(d.copy(bcc=it))},"Bcc address","Email address",email=true);HorizontalDivider()
+            }
+            Text("Subject",Modifier.padding(top=12.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            ComposeField(d.subject,{onChange(d.copy(subject=it))},"Subject","Subject");HorizontalDivider()
+            ComposeField(d.body,{onChange(d.copy(body=it))},"Message body","Write your message…",minHeight=180,maxLines=Int.MAX_VALUE)
         }
         HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text("Demo only · no email transmitted",Modifier.weight(1f),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick=onBack){Text("Save draft")}
+        Surface(color=MaterialTheme.colorScheme.surfaceContainerLow) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("Demo only · no email transmitted",Modifier.weight(1f),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick=onBack){Text("Save draft")}
+            }
         }
     }
 }
 
-@Composable private fun ComposeField(label:String,value:String,change:(String)->Unit,modifier:Modifier=Modifier,email:Boolean=false){
-    Row(modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Text(label,Modifier.width(64.dp),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        TextField(value,change,modifier=Modifier.weight(1f).semanticsFor(label),singleLine=true,colors=mailFieldColors(),keyboardOptions=KeyboardOptions(keyboardType=if(email)KeyboardType.Email else KeyboardType.Text))
-    }
+@Composable private fun ComposeField(value:String,change:(String)->Unit,label:String,placeholder:String,email:Boolean=false,minHeight:Int=48,maxLines:Int=4){
+    BasicTextField(value,change,modifier=Modifier.fillMaxWidth().heightIn(min=minHeight.dp).semanticsFor(label).padding(vertical=10.dp),
+        textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),
+        keyboardOptions=KeyboardOptions(keyboardType=if(email)KeyboardType.Email else KeyboardType.Text),
+        cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),singleLine=false,maxLines=maxLines,
+        decorationBox={inner->Box{if(value.isEmpty())Text(placeholder,style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()}})
 }
+
 @Composable internal fun mailFieldColors() = TextFieldDefaults.colors(
     focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,
     focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent
