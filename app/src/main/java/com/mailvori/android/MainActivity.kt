@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,15 +40,28 @@ class MainActivity : ComponentActivity() {
                 "Dark" -> true
                 else -> isSystemInDarkTheme()
             }
+            SideEffect {
+                val controller=WindowCompat.getInsetsController(window,window.decorView)
+                controller.isAppearanceLightStatusBars=!dark
+                controller.isAppearanceLightNavigationBars=!dark
+            }
             MaterialTheme(colorScheme = if (dark) darkColorScheme(
                 primary = Color(0xFF82DBCE), onPrimary = Color(0xFF00382F),
                 primaryContainer = Color(0xFF124E45), onPrimaryContainer = Color(0xFFB9F4E9),
+                secondary = Color(0xFFB2D0CB), onSecondary = Color(0xFF203634),
+                secondaryContainer = Color(0xFF25443F), onSecondaryContainer = Color(0xFFC7E7E0),
+                surfaceContainerLow = Color(0xFF172327), surfaceContainer = Color(0xFF1D2C30),
+                surfaceContainerHigh = Color(0xFF29383C), surfaceContainerHighest = Color(0xFF35454B),
                 background = Color(0xFF11191D), surface = Color(0xFF11191D),
                 surfaceVariant = Color(0xFF243238), onSurfaceVariant = Color(0xFFB5C6CA),
                 outlineVariant = Color(0xFF35454B)
             ) else lightColorScheme(
                 primary = Color(0xFF146D61), onPrimary = Color.White,
                 primaryContainer = Color(0xFFD3F1EA), onPrimaryContainer = Color(0xFF123D35),
+                secondary = Color(0xFF426761), onSecondary = Color.White,
+                secondaryContainer = Color(0xFFD8EBE5), onSecondaryContainer = Color(0xFF123D35),
+                surfaceContainerLow = Color(0xFFF2F7F5), surfaceContainer = Color(0xFFEDF3F0),
+                surfaceContainerHigh = Color(0xFFE6EFEB), surfaceContainerHighest = Color(0xFFDEE9E5),
                 background = Color(0xFFFAFCFB), surface = Color(0xFFFAFCFB),
                 surfaceVariant = Color(0xFFE8F0EF), onSurfaceVariant = Color(0xFF405452),
                 outlineVariant = Color(0xFFD2DEDB)
@@ -289,7 +303,7 @@ internal class MailvoriState : ViewModel() {
                                 MailAction("menu","Menu"){scope.launch{drawer.open()}}
                                 Column(Modifier.weight(1f)) {
                                     Text(folder.title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
-                                    Text("Mailvori · Demo",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Demo",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
                                 }
                                 TextButton(onClick={pending=selected;panel="accounts"}) {
                                     Text(when{selected==all->"All accounts";selected.size==1->"1 account";else->"${selected.size} accounts"},maxLines=1)
@@ -391,7 +405,7 @@ internal class MailvoriState : ViewModel() {
     val account=demoAccounts.first{it.id==m.accountId}
     Row(Modifier.fillMaxWidth().background(if(chosen)MaterialTheme.colorScheme.primaryContainer else if(m.unread)MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.35f) else MaterialTheme.colorScheme.surface).padding(start=12.dp,end=4.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.Top) {
         Box(Modifier.size(48.dp).clickable(onClick=onSelect).semanticsFor("Select ${m.subject}"),contentAlignment=Alignment.Center){Avatar(m.sender,m.accountId,44,chosen)}
-        Column(Modifier.weight(1f).clickable(onClick=onOpen).padding(horizontal=8.dp,vertical=2.dp)) {
+        Column(Modifier.weight(1f).clickable(onClick=onOpen).semanticsFor("Open message: ${m.subject}").padding(horizontal=8.dp,vertical=2.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(m.sender,Modifier.weight(1f),fontWeight=if(m.unread)FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
                 if(m.unread)Box(Modifier.padding(start=4.dp).size(7.dp).background(MaterialTheme.colorScheme.primary,CircleShape))
