@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
                 Text(if(config==null)"Live mail experiment" else config.address,style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             if(config!=null && composing) {
-                MailAction("send","Send",enabled=!busy&&!uncertain&&recipient.isNotBlank()){prompt("send")}
+                MailPrimaryButton("Send",{prompt("send")},enabled=!busy&&!uncertain&&recipient.isNotBlank(),modifier=Modifier.padding(end=8.dp))
             } else if(config!=null && selected==null) {
                 MailAction("refresh","Refresh inbox",enabled=!busy){prompt("refresh")}
             }
@@ -90,14 +90,14 @@ import androidx.compose.ui.unit.dp
                 OutlinedTextField(outgoingHost,{outgoingHost=it.take(253)},label={Text("SMTP hostname")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(outgoingPort,{outgoingPort=it.filter(Char::isDigit).take(5)},label={Text("SMTP port")},singleLine=true,enabled=!busy,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth())
                 Row(verticalAlignment=Alignment.CenterVertically){Checkbox(outgoingUpgrade,{outgoingUpgrade=it;outgoingPort=if(it)"587" else "465"},enabled=!busy);Text("Require STARTTLS (otherwise implicit TLS)")}
-                Button(onClick={prompt("connect")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Connect securely")}
+                MailPrimaryButton("Connect securely",{prompt("connect")},enabled=!busy,modifier=Modifier.fillMaxWidth())
             }
             composing -> {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp)) {
                     Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically){Text("From",Modifier.width(64.dp),style=MaterialTheme.typography.labelLarge);Text(config.address,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)}
                     HorizontalDivider()
-                    OutlinedTextField(recipient,{recipient=it.take(320)},label={Text("To")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth().padding(vertical=6.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
-                    OutlinedTextField(subject,{subject=it.take(998)},label={Text("Subject")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth().padding(vertical=6.dp))
+                    OutlinedTextField(recipient,{recipient=it.take(320)},label={Text("To")},singleLine=false,maxLines=4,enabled=!busy,modifier=Modifier.fillMaxWidth().padding(vertical=6.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
+                    OutlinedTextField(subject,{subject=it.take(998)},label={Text("Subject")},singleLine=false,maxLines=3,enabled=!busy,modifier=Modifier.fillMaxWidth().padding(vertical=6.dp))
                     TextField(body,{body=it.take(65536)},modifier=Modifier.fillMaxWidth().heightIn(min=180.dp),placeholder={Text("Write your message…")},enabled=!busy,colors=mailFieldColors())
                 }
                 HorizontalDivider()
@@ -118,7 +118,7 @@ import androidx.compose.ui.unit.dp
                 Text("Plain text only · reply and forward require further integration.",Modifier.padding(16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> {
-                OutlinedTextField(search,{search=it},placeholder={Text("Search loaded mail")},singleLine=true,leadingIcon={MailGlyph("search")},modifier=Modifier.fillMaxWidth().padding(16.dp),shape=androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                MailSearch(search,{search=it},"Search loaded mail",modifier=Modifier.fillMaxWidth().padding(16.dp),trailing={if(search.isNotEmpty())MailAction("close","Clear search"){search=""}})
                 val visible=headers.filter { search.isBlank()||it.sender.contains(search,true)||it.subject.contains(search,true) }
                 Text("${visible.size} recent messages",Modifier.padding(horizontal=20.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -132,7 +132,7 @@ import androidx.compose.ui.unit.dp
                             HorizontalDivider(Modifier.padding(start=60.dp))
                         }
                     }
-                    if(!busy)ExtendedFloatingActionButton(onClick={composing=true},modifier=Modifier.align(Alignment.BottomEnd).padding(20.dp),icon={MailGlyph("edit",tint=MaterialTheme.colorScheme.onPrimaryContainer)},text={Text("Compose")})
+                    if(!busy)MailPrimaryButton("Compose",{composing=true},modifier=Modifier.align(Alignment.BottomEnd).padding(16.dp),icon="edit")
                 }
             }
         }
