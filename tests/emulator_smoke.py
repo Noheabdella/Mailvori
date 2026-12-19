@@ -136,6 +136,18 @@ class Smoke:
         self.adb("shell", "am", "start", "-W", "-n", COMPONENT)
         self.expect("Inbox", True)
         self.expect("Interview invitation")
+        self.screenshot("00-carbon-default-dark")
+        self.tap("Menu", True)
+        try:
+            x, y = self.find("Settings", True, seconds=3)
+        except AssertionError:
+            for _ in range(4):
+                self.adb("shell", "input", "swipe", "150", "550", "150", "180", "400")
+            x, y = self.find("Settings", True)
+        self.adb("shell", "input", "tap", str(x), str(y))
+        self.expect("Appearance", True)
+        self.tap("System", True)
+        self.tap("Done", True)
         self.screenshot("01-inbox-light")
         print("PASS clean installation and unified demo inbox", flush=True)
 
