@@ -126,7 +126,7 @@ internal class MailvoriState : ViewModel() {
     var groupName by mutableStateOf("")
     var categoryName by mutableStateOf("")
     var pending by mutableStateOf(all)
-    var appearance by mutableStateOf("System")
+    var appearance by mutableStateOf("Dark")
 
     fun location(key: Pair<String,String>) = locations[key] ?: Folder.Inbox
     fun visible(): List<Message> {
@@ -382,7 +382,7 @@ internal class MailvoriState : ViewModel() {
 }
 
 @Composable private fun Avatar(name: String, account: String, diameter: Int = 40, chosen: Boolean = false) {
-    val color=when(account){"a"->Color(0xFFDCE7FC);"b"->Color(0xFFD7EBE2);else->Color(0xFFF3E2D2)}
+    val color=when(account){"a"->Color(0xFFA8E7C2);"b"->Color(0xFFB8C9E5);else->Color(0xFFE5C8A8)}
     Surface(shape=CircleShape,color=if(chosen)MaterialTheme.colorScheme.primary else color,modifier=Modifier.size(diameter.dp)) {
         Box(contentAlignment=Alignment.Center) {
             if(chosen) MailGlyph("check",tint=MaterialTheme.colorScheme.onPrimary)
@@ -392,7 +392,7 @@ internal class MailvoriState : ViewModel() {
 }
 @Composable private fun MailRow(m: Message, chosen:Boolean,onSelect:()->Unit,onOpen:()->Unit,onStar:()->Unit) {
     val account=demoAccounts.first{it.id==m.accountId}
-    Row(Modifier.fillMaxWidth().background(if(chosen)MaterialTheme.colorScheme.primaryContainer else if(m.unread)MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface).padding(start=8.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.Top) {
+    Row(Modifier.fillMaxWidth().background(if(chosen)MaterialTheme.colorScheme.primaryContainer else if(m.unread)MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface).padding(start=8.dp,end=4.dp,top=4.dp,bottom=4.dp),verticalAlignment=Alignment.Top) {
         Box(Modifier.size(48.dp).clickable(onClick=onSelect).semanticsFor("Select ${m.subject}"),contentAlignment=Alignment.Center){Avatar(m.sender,m.accountId,40,chosen)}
         Column(Modifier.weight(1f).clickable(onClick=onOpen).semanticsFor("Open message: ${m.subject}").padding(start=6.dp,end=4.dp,top=2.dp,bottom=2.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
