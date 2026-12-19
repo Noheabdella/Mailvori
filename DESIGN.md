@@ -1,9 +1,9 @@
 # Mailvori — Design system
-Version 0.3 · native Android · draft for owner visual acceptance
+Version 0.4 · Carbon · native Android · owner-approved direction; implementation acceptance pending
 
 ## Direction
-A precise, calm everyday mailbox with its own identity: paper-like reading surfaces,
-ink-blue actions, intentional small-radius controls and clear account identity. Put
+A precise, calm everyday mailbox with its own identity: near-black reading surfaces,
+mint-green actions, intentional small-radius controls and clear account identity. Put
 messages first. Use no copied brand assets, proprietary fonts, marketing heroes,
 decorative gradients or faux functionality.
 
@@ -15,21 +15,23 @@ primary action, compact rectangles) and [Linear analysis](https://github.com/Vol
 accent, precise type and hairline dividers). These analyze marketing surfaces, not
 native email-client specifications. Mailvori adapts the principles into an original design.
 
+Dark mode is the first-launch default; Light and System remain available.
+
 ## Color roles
 | Role | Light | Dark |
 |---|---|---|
-| Canvas / reading surface | #FFFFFF | #15181D |
-| Recessed surface / search | #F0F2F5 | #222731 |
-| Navigation surface | #F5F6F8 | #1B2028 |
-| Raised surface | #E9EDF2 | #292F39 |
-| Primary action | #315AB8 | #AFC4FF |
-| On primary | #FFFFFF | #142650 |
-| Selected container | #E5EDFC | #293B60 |
-| On selected | #1D438E | #D9E5FF |
-| Ink | #202631 | #ECF0F6 |
-| Secondary ink | #586375 | #B5C0D1 |
-| Divider | #DDE2E8 | #343D4A |
-| Outline | #788393 | #8995A8 |
+| Canvas / reading surface | #FFFFFF | #101211 |
+| Recessed surface / search | #EDF2EE | #191D1B |
+| Navigation surface | #F4F7F4 | #171C19 |
+| Raised surface | #E4EBE6 | #232A25 |
+| Primary action | #246B48 | #A8E7C2 |
+| On primary | #FFFFFF | #143524 |
+| Selected container | #DDEFE4 | #243D30 |
+| On selected | #174E33 | #D8F5E3 |
+| Ink | #202B24 | #E8EDE9 |
+| Secondary ink | #52645A | #A9B9AE |
+| Divider | #D9E2DB | #303A33 |
+| Outline | #718378 | #829589 |
 | Error | #B32625 | #FFB4AB |
 
 Use accent for active selection, unread dot, link and primary actions; not every
