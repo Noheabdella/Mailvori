@@ -55,6 +55,7 @@ class Smoke:
         if not re.fullmatch(r"emulator-\d+", serial):
             raise ValueError("Only an explicitly selected emulator is allowed")
         self.serial = serial
+        self.live_route = False
         if self.adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
             if self.adb("shell", "getprop", "ro.boot.qemu").strip() != "1":
                 raise RuntimeError("Selected target is not an Android emulator")
@@ -99,6 +100,32 @@ class Smoke:
             time.sleep(1)
         raise AssertionError("Android did not report expected UI mode: " + expected)
 
+    def screenshot(self, name):
+        # Demo-only screenshots. Never capture the live account screen.
+        destination = Path("build/ui-evidence")
+        destination.mkdir(parents=True, exist_ok=True)
+        png = subprocess.run(["adb", "-s", self.serial, "exec-out", "screencap", "-p"],
+                             check=True, capture_output=True, timeout=15).stdout
+        if not png.startswith(b"\x89PNG"):
+            raise AssertionError("Emulator did not return a PNG")
+        (destination / (name + ".png")).write_bytes(png)
+
+    def enter(self, label, value):
+        self.tap(label)
+        self.adb("shell", "input", "text", value)
+        self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+
+    def folder(self, name):
+        self.tap("Menu", True)
+        # Small devices may need to scroll the drawer.
+        name = "Open " + name + " folder"
+        try:
+            x, y = self.find(name, seconds=4)
+        except AssertionError:
+            self.adb("shell", "input", "swipe", "150", "650", "150", "240", "400")
+            x, y = self.find(name, seconds=15)
+        self.adb("shell", "input", "tap", str(x), str(y))
+
     def run(self, apk):
         output = self.adb("install", "-r", str(apk.resolve()), timeout=120)
         if "Success" not in output:
@@ -109,45 +136,96 @@ class Smoke:
         self.adb("shell", "am", "start", "-W", "-n", COMPONENT)
         self.expect("Inbox", True)
         self.expect("Interview invitation")
-        print("PASS clean install, launch and seeded inbox", flush=True)
+        self.screenshot("00-carbon-default-dark")
+        self.tap("Menu", True)
+        try:
+            x, y = self.find("Settings", True, seconds=3)
+        except AssertionError:
+            for _ in range(4):
+                self.adb("shell", "input", "swipe", "150", "550", "150", "180", "400")
+            x, y = self.find("Settings", True)
+        self.adb("shell", "input", "tap", str(x), str(y))
+        self.expect("Appearance", True)
+        self.tap("System", True)
+        self.tap("Done", True)
+        self.screenshot("01-inbox-light")
+        print("PASS clean installation and unified demo inbox", flush=True)
 
-        self.tap("Interview invitation")
-        self.expect("Reply (draft only)")
+        self.tap("Menu", True)
+        self.expect("Add account")
+        self.expect("Drafts")
+        self.expect("Sent")
+        self.screenshot("02-mailbox-drawer")
+        self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        self.expect("Interview invitation")
+        self.tap("Select Interview invitation", True)
+        self.expect("1 selected", True)
+        self.tap("Clear selection", True)
+        self.tap("Open message: Interview invitation", True)
+        self.expect("Reply", True)
+        self.expect("Forward", True)
         self.expect("We would like to schedule an interview with you.")
+        self.expect("Archive", True)
+        self.expect("Move to trash", True)
         self.tap("Star", True)
         self.expect("Unstar", True)
-        self.tap("Unstar", True)
-        self.expect("Star", True)
-        print("PASS reader and star/unstar", flush=True)
-
-        self.tap("Reply (draft only)")
+        self.screenshot("03-reader")
+        self.tap("Reply", True)
         self.expect("New message", True)
         self.expect("Re: Interview invitation")
-        self.tap("Back", True)
+        self.expect("Send", True)
+        self.expect("sarah.mitchell@example.invalid")
+        self.screenshot("04-composer")
+        self.tap("Cc/Bcc", True)
+        self.expect("Cc address", True)
+        self.expect("Bcc address", True)
+        self.screenshot("06-composer-copies")
+        self.tap("Cc/Bcc", True)
+        self.tap("Save draft", True)
         self.expect("Inbox", True)
-        print("PASS reply draft and return to inbox", flush=True)
+        self.folder("Drafts")
+        self.expect("Re: Interview invitation")
+        self.tap("Re: Interview invitation")
+        self.expect("New message", True)
+        self.tap("Send", True)
+        self.expect("Send demo message?", True)
+        self.tap("Send demo", True)
+        self.expect("Sent", True)
+        self.expect("Re: Interview invitation")
+        self.tap("Re: Interview invitation")
+        self.expect("Demo only — no email was transmitted.")
+        self.tap("Back", True)
+        print("PASS reader, reply, draft retention and explicitly simulated send", flush=True)
+
+        self.folder("Inbox")
+        self.tap("Open message: Interview invitation", True)
+        self.tap("Archive", True)
+        self.expect("Inbox", True)
+        self.folder("Archive")
+        self.tap("Open message: Interview invitation", True)
+        self.expect("Restore to Inbox", True)
+        self.tap("Restore to Inbox", True)
+        self.folder("Inbox")
+        self.tap("Open message: Interview invitation", True)
+        self.tap("Move to trash", True)
+        self.expect("Move to Trash?", True)
+        self.tap("Move to Trash", True)
+        self.folder("Trash")
+        self.tap("Open message: Interview invitation", True)
+        self.tap("Restore to Inbox", True)
+        self.folder("Inbox")
+        self.expect("Interview invitation")
+        print("PASS archive, trash confirmation and restore", flush=True)
 
         self.tap("All accounts", True)
         self.expect("View accounts", True)
         self.expect("alex@example.com")
         self.expect("work@example.org")
-        self.tap("Cancel", True)
-        self.expect("Inbox", True)
-        print("PASS account selector and cancel", flush=True)
-
-        self.tap("Compose", True)
-        self.expect("New message", True)
-        self.tap("Back", True)
-        self.expect("Inbox", True)
-        print("PASS compose and back navigation", flush=True)
-        # Test retained state with a non-default account selection and reader.
-        self.tap("All accounts", True)
         self.tap("Include work@example.org", True)
         self.tap("Include hello@example.net", True)
         self.tap("Apply", True)
         self.expect("1 account", True)
-        self.tap("Interview invitation")
-        self.tap("Star", True)
+        self.tap("Open message: Interview invitation", True)
         self.expect("Unstar", True)
         pid = self.adb("shell", "pidof", PACKAGE).strip()
         if not pid:
@@ -155,7 +233,7 @@ class Smoke:
         self.set_night(True)
         self.expect("Interview invitation", True)
         self.expect("Unstar", True)
-        self.tap("Reply (draft only)")
+        self.tap("Reply", True)
         self.expect("Re: Interview invitation")
         self.set_night(False)
         self.expect("New message", True)
@@ -165,15 +243,14 @@ class Smoke:
         self.expect("1 account", True)
         if self.adb("shell", "pidof", PACKAGE).strip() != pid:
             raise AssertionError("App process unexpectedly restarted during configuration changes")
-        print("PASS account selection, reader/star and reply draft survive UI-mode changes", flush=True)
-        # The seeded Gmail and work messages share provider ID "1".
-        # Starred flags must stay separate when switching selected accounts.
+        print("PASS account selection, reader/star and reply draft survive UI mode changes", flush=True)
+
+        # Sample accounts deliberately share provider message ID "1".
         self.tap("1 account", True)
         self.tap("Include alex@example.com", True)
         self.tap("Include work@example.org", True)
         self.tap("Apply", True)
-        self.expect("1 account", True)
-        self.tap("New sign-in detected")
+        self.tap("Open message: New sign-in detected", True)
         self.expect("Star", True)
         self.tap("Star", True)
         self.expect("Unstar", True)
@@ -184,12 +261,34 @@ class Smoke:
         self.tap("Include work@example.org", True)
         self.tap("Include alex@example.com", True)
         self.tap("Apply", True)
-        self.tap("Interview invitation")
+        self.tap("Open message: Interview invitation", True)
         self.expect("Unstar", True)
+        self.tap("Back", True)
         print("PASS account-scoped star isolation for duplicate provider IDs", flush=True)
-        print("NOT RUN: real provider auth/sync, sending, persistent drafts, "
-              "offline recovery, encryption, attachments, accessibility audit; "
-              "prototype features or separate test infrastructure required.", flush=True)
+
+        self.set_night(True)
+        self.expect("Inbox", True)
+        self.screenshot("05-inbox-dark")
+        self.set_night(False)
+        self.tap("Menu", True)
+        self.live_route = True
+        self.tap("Add account", True)
+        self.expect("Live mail experiment", True)
+        self.tap("Email address")
+        self.adb("shell", "input", "text", "fixture@example.invalid")
+        self.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        self.expect("fixture@example.invalid")
+        self.set_night(True)
+        self.expect("Live mail experiment", True)
+        self.expect("fixture@example.invalid")
+        self.set_night(False)
+        self.expect("Live mail experiment", True)
+        self.expect("fixture@example.invalid")
+        if self.adb("shell", "pidof", PACKAGE).strip() != pid:
+            raise AssertionError("Process restarted during live-session configuration change")
+        print("PASS live account route and nonsecret form survive recreation", flush=True)
+        print("NOT RUN: real network mail, encrypted storage, process-death recovery, "
+              "attachments, provider folder mutations, accessibility audit, physical-device visual acceptance.", flush=True)
 
 
 def main():
@@ -203,8 +302,24 @@ def main():
         return
     if not args.serial or not args.apk or not args.apk.is_file():
         parser.error("--serial and an existing --apk are required")
-    Smoke(args.serial).run(args.apk)
+    smoke = Smoke(args.serial)
+    try:
+        smoke.run(args.apk)
+    except Exception:
+        if not smoke.live_route:
+            try:
+                smoke.screenshot("failure")
+                smoke.adb("shell", "uiautomator", "dump", DUMP, timeout=12)
+                xml = smoke.adb("shell", "cat", DUMP, timeout=10)
+                # Only synthetic/demo data is present before entering the live route.
+                for node in ET.fromstring(xml).iter("node"):
+                    if node.get("package") == PACKAGE:
+                        print("DEMO NODE", node.get("text"), node.get("content-desc"), node.get("bounds"), flush=True)
+            except Exception as diagnostic:
+                print("Demo diagnostic unavailable:", diagnostic, flush=True)
+        raise
 
 
 if __name__ == "__main__":
     main()
+
